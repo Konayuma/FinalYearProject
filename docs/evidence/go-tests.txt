@@ -1,0 +1,42 @@
+?   	whitecell/cmd/controlplane	[no test files]
+?   	whitecell/cmd/simulator	[no test files]
+=== RUN   TestBoundaries
+--- PASS: TestBoundaries (0.00s)
+=== RUN   TestConfig
+--- PASS: TestConfig (0.00s)
+PASS
+ok  	whitecell/internal/engine	0.002s
+=== RUN   TestA1Intake
+--- PASS: TestA1Intake (0.01s)
+=== RUN   TestA2LabelIndependenceAndContainment
+--- PASS: TestA2LabelIndependenceAndContainment (0.02s)
+=== RUN   TestHistoryWindows
+--- PASS: TestHistoryWindows (0.02s)
+=== RUN   TestA3Escalation
+=== RUN   TestA3Escalation/target
+=== RUN   TestA3Escalation/control
+=== RUN   TestA3Escalation/timeout
+2026/12/14 10:56:50 {"at":"2026-12-14T08:56:50.363655506Z","error":"context deadline exceeded","event_id":"probe-000-11"}
+--- PASS: TestA3Escalation (1.02s)
+    --- PASS: TestA3Escalation/target (0.01s)
+    --- PASS: TestA3Escalation/control (0.01s)
+    --- PASS: TestA3Escalation/timeout (1.01s)
+=== RUN   TestOutageRecovery
+2026/12/14 10:56:50 {"at":"2026-12-14T08:56:50.368266586Z","error":"sql: database is closed","event_id":"down-000-01"}
+2026/12/14 10:56:50 {"at":"2026-12-14T08:56:50.378012190Z","error":"fault","event_id":"partial-000-11"}
+--- PASS: TestOutageRecovery (0.02s)
+=== RUN   TestA4AccessAndHistory
+--- PASS: TestA4AccessAndHistory (0.01s)
+=== RUN   TestA4Tamper
+--- PASS: TestA4Tamper (0.01s)
+=== RUN   TestA5Concurrent
+--- PASS: TestA5Concurrent (0.02s)
+=== RUN   TestHealth
+--- PASS: TestHealth (0.00s)
+=== RUN   TestRoutes
+--- PASS: TestRoutes (0.00s)
+PASS
+ok  	whitecell/internal/gateway	1.133s
+?   	whitecell/internal/mock	[no test files]
+?   	whitecell/internal/model	[no test files]
+?   	whitecell/internal/scenario	[no test files]

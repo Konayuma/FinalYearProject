@@ -1,0 +1,8 @@
+{
+  "weights": {"R1":35,"R2":15,"R3":10,"R4":25,"R5":25,"R6":20,"R7":100},
+  "flag":40, "block":70,
+  "failures":5, "failure_minutes":5,
+  "transfers":4, "transfer_minutes":2,
+  "multiple":3, "high_value":1000,
+  "baseline":{"device":"dev-known","payee":"payee-known","start":6,"end":22,"typical":100}
+}

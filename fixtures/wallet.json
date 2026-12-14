@@ -1,0 +1,1 @@
+{"event_id":"example-02","timestamp":"2026-01-20T09:01:00Z","event_type":"transfer","identity_id":"sample","counterparty_id":"payee-gift","amount":1500,"currency":"ZMW","scenario_label":"gift","run_id":"examples"}

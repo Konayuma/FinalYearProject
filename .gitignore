@@ -1,0 +1,10 @@
+.tools/
+bin/
+web/node_modules/
+web/dist/
+*.sqlite*
+.env
+.env.*
+!.env.example
+data/
+release/

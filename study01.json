@@ -1,0 +1,38 @@
+{
+  "Dataset": "mixed-v1",
+  "Run": "study01",
+  "Seed": 42,
+  "Streams": 8,
+  "Sent": 104,
+  "DecisionDigest": "1956333669a6f7434571aca1b07d7b15571c6ef9c57effe6299b65e1db4623ff",
+  "Metrics": {
+    "run_id": "study01",
+    "Total": 104,
+    "Malicious": 56,
+    "Legitimate": 48,
+    "Detected": 24,
+    "FalsePositives": 8,
+    "AllowedLegitimate": 40,
+    "Blocks": 16,
+    "Verified": 16,
+    "Unclassified": 0,
+    "MissingActions": 0,
+    "DetectionRate": 0.42857142857142855,
+    "FalsePositiveRate": 0.16666666666666666,
+    "ContainmentSuccess": 1,
+    "Availability": 0.8333333333333334,
+    "MeanLatencyMS": 25.820633211538464,
+    "Policies": {
+      "24a9f087ca860e67746b73dddafc9194aa895f4db293755d7d4b1e01b4ea221f": 104
+    },
+    "Decisions": {
+      "allow": 72,
+      "block": 16,
+      "flag": 16
+    },
+    "Seal": {
+      "count": 184,
+      "head": "1224317c69f9e82a367a978911edefd4db0e0a0f832f4fea7604b8b354697df2"
+    }
+  }
+}

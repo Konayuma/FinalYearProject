@@ -1,0 +1,38 @@
+{
+  "Dataset": "mixed-v1",
+  "Run": "benchmark",
+  "Seed": 42,
+  "Streams": 8,
+  "Sent": 104,
+  "DecisionDigest": "1fbd8200f9b8e591a4b88a1183b53d2d634ee8facccc6e34911b44428841b64d",
+  "Metrics": {
+    "run_id": "benchmark",
+    "Total": 104,
+    "Malicious": 56,
+    "Legitimate": 48,
+    "Detected": 24,
+    "FalsePositives": 8,
+    "AllowedLegitimate": 40,
+    "Blocks": 16,
+    "Verified": 16,
+    "Unclassified": 0,
+    "MissingActions": 0,
+    "DetectionRate": 0.42857142857142855,
+    "FalsePositiveRate": 0.16666666666666666,
+    "ContainmentSuccess": 1,
+    "Availability": 0.8333333333333334,
+    "MeanLatencyMS": 3.007646836538462,
+    "Policies": {
+      "24a9f087ca860e67746b73dddafc9194aa895f4db293755d7d4b1e01b4ea221f": 104
+    },
+    "Decisions": {
+      "allow": 72,
+      "block": 16,
+      "flag": 16
+    },
+    "Seal": {
+      "count": 184,
+      "head": "21ba85ff882a31e445c5180191766d4faf3e1132a16f000406c6efd3b495e7d0"
+    }
+  }
+}
