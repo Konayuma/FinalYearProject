@@ -14,7 +14,7 @@ From the project root or extracted Linux x86-64 bundle, run the following comman
 
 1. Open http://127.0.0.1:8080. Use **Run demo** to add 13 synthetic events. Enter the local analyst token when prompted. The first start creates a private file at `data/analyst.token`. On Wayland, use `wl-copy --paste-once < data/analyst.token` in a second terminal and paste directly into the dialog. Never share this file. A configured `WHITE_CELL_TOKEN` of at least 16 characters overrides it.
 2. Expect 9 allowed, 2 flagged, 2 blocked and 2 open incidents on a fresh database. Select the 50-point login to see R1 and R2. Inspect the 70-point transfer for R4–R6 and both probe results. The following login triggers R7.
-3. Under **Incidents**, select the flagged login, mark it reviewed, then close it. Reload and confirm the status. **View identity history** opens the audit trail. Filter by record type and UTC range. **Export run metrics** downloads JSON from the selected event's run.
+3. Under **Incidents**, select the flagged login, mark it reviewed, then close it. Reload and confirm the status. **View identity history** opens the audit trail. Filter by entity and UTC range. **Export run metrics** downloads JSON from the selected event's run.
 4. Use **Lock** or reload to discard the in-memory analyst token. Ctrl+C stops the server. Use a new `-db data/session2.sqlite` filename for a clean session without deleting evidence, or `-db :memory:` for a disposable run.
 5. To demonstrate escalation separately, run `./bin/controlplane -port 8081 -db :memory: -probe-fault control`. Visit http://127.0.0.1:8081 and run the demo. Two high-priority incidents join the two normal flags. The alternative fault is `target`. Faults require in-memory storage.
 
