@@ -1,14 +1,14 @@
-
 > test
 > node --test tests/*.test.mjs
 
-✔ health recovery, demo counts, decision inspector, incident lifecycle and audit filters (2759.672115ms)
-✔ control probe failure escalates in the analyst queue (1110.48063ms)
-ℹ tests 2
+✔ health recovery, demo counts, decision inspector, incident lifecycle and audit filters (2559.022981ms)
+✔ control probe failure escalates in the analyst queue (608.420619ms)
+✔ first visit, token recovery, guided triage and multiple demo runs (2322.629171ms)
+ℹ tests 3
 ℹ suites 0
-ℹ pass 2
+ℹ pass 3
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 4808.247877
+ℹ duration_ms 6421.26955

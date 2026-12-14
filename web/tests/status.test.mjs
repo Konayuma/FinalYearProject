@@ -110,3 +110,67 @@ test("control probe failure escalates in the analyst queue", async (t) => {
   await page.getByText("Verification failed").waitFor();
   await page.getByText("High priority · open").waitFor();
 });
+
+test("first visit, token recovery, guided triage and multiple demo runs", async (t) => {
+  const { page, token } = await start(t);
+  const click = (name) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await page.setViewportSize({ width: 360, height: 800 });
+  await click("Flagged");
+  await page.getByText("Fifth failed login", { exact: true }).waitFor();
+  await click("Allowed");
+  await page.getByText("Routine login").waitFor();
+  await click("Blocked");
+  await click("Run demo");
+  await page.getByText("Where do I find my token?").click();
+  await page.getByText("data/analyst.token", { exact: true }).waitFor();
+  const field = page.getByLabel("Analyst token");
+  await field.fill("invalid");
+  await click("Unlock");
+  await page.getByText(/token wasn’t accepted/).waitFor();
+  assert.equal(await field.inputValue(), "");
+  await field.fill(token);
+  await click("Unlock");
+  await click("Review flagged login");
+  await page.getByRole("meter").waitFor();
+  assert.equal(
+    await page.getByRole("meter").getAttribute("aria-valuenow"),
+    "50",
+  );
+  await click("Mark reviewed");
+  await click("Close incident");
+  await page.getByText("Incident · closed").waitFor();
+  await click("Inspect blocked transfer");
+  await page.getByText("Containment verified").waitFor();
+  assert.equal(
+    await page.getByRole("meter").getAttribute("aria-valuenow"),
+    "70",
+  );
+  const runs = page.getByLabel("Simulation run");
+  const first = await runs.inputValue();
+  await click("Dismiss demo tips");
+  await click("Guide");
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Run demo" })
+    .click();
+  await page.getByText("Demo complete").waitFor();
+  assert.notEqual(await runs.inputValue(), first);
+  await page.getByText("Event stream 13").waitFor();
+  await runs.selectOption("");
+  await page.getByText("Event stream 26").waitFor();
+  await runs.selectOption(first);
+  await page.getByText("Event stream 13").waitFor();
+  await click("Lock");
+  await click("Run demo");
+  await field.fill("temporary-input");
+  await page.keyboard.press("Escape");
+  await click("Run demo");
+  assert.equal(await field.inputValue(), "");
+  await click("Cancel");
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+});

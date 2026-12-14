@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Activity,
+  BookOpen,
   ShieldCheck,
   ShieldAlert,
   ShieldBan,
@@ -20,7 +21,9 @@ import {
 } from "lucide-react";
 import "@fontsource-variable/manrope/index.css";
 import "@fontsource/ibm-plex-mono/latin-400.css";
+import { Guide, TokenHelp } from "./Guide";
 import "./style.css";
+import "./guide.css";
 
 type EventRow = {
   event_id: string;
@@ -119,7 +122,12 @@ async function get<T>(path: string, options?: RequestInit): Promise<T> {
 
 function App() {
   const [page, setPage] = useState<Page>("Events");
-  const [events, setEvents] = useState<EventRow[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [scope, setScope] = useState("");
+  const [latest, setLatest] = useState("");
+  const [authError, setAuthError] = useState("");
+  const guide = useRef<HTMLDialogElement>(null);
+  const [allEvents, setEvents] = useState<EventRow[]>([]);
   const [logs, setLogs] = useState<Log[]>([]);
   const [selected, select] = useState("");
   const [query, setQuery] = useState("");
@@ -157,7 +165,13 @@ function App() {
       }
       try {
         const items = await get<EventRow[]>("/api/events");
-        if (active) setEvents(items);
+        if (active) {
+          setEvents(items);
+          setLoaded(true);
+          setScope((previous) =>
+            items.some((e) => e.run_id === previous) ? previous : "",
+          );
+        }
         if (audit) {
           const params = new URLSearchParams({
             identity_id: identity,
@@ -210,36 +224,58 @@ function App() {
   }
   async function mutate(path: string, key = token) {
     if (!key) {
+      setAuthError("");
       setPending(path);
       dialog.current?.showModal();
       return;
     }
+    setAuthError("");
     setBusy(true);
     setError("");
     try {
       const demo = path === "demo";
       const [id, status] = path.split("/");
-      await get(demo ? "/api/demo" : "/api/incidents/" + id, {
-        method: demo ? "POST" : "PATCH",
-        headers: {
-          Authorization: "Bearer " + key,
-          "Content-Type": "application/json",
+      const result = await get<{ run_id?: string }>(
+        demo ? "/api/demo" : "/api/incidents/" + id,
+        {
+          method: demo ? "POST" : "PATCH",
+          headers: {
+            Authorization: "Bearer " + key,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(demo ? {} : { status }),
         },
-        body: JSON.stringify(demo ? {} : { status }),
-      });
+      );
       setToken(key);
-      if (demo) navigate("Events");
+      dialog.current?.close();
+      if (demo && result.run_id) {
+        navigate("Events");
+        setScope(result.run_id);
+        setLatest(result.run_id);
+        window.scrollTo(0, 0);
+      } else if (!demo) {
+        select(allEvents.find((e) => e.incident_id === id)?.event_id || "");
+        if (filter && filter !== status) setFilter("");
+      }
       refresh((n) => n + 1);
     } catch (e) {
       const code = e instanceof ApiError ? e.status : 0;
-      if (code === 401) setToken("");
+      if (code === 401) {
+        setToken("");
+        setPending(path);
+        if (!dialog.current?.open) dialog.current?.showModal();
+        setAuthError(
+          "That token wasn’t accepted. Check the server’s token and paste it again.",
+        );
+        dialog.current?.querySelector("input")?.focus();
+        return;
+      }
+      dialog.current?.close();
       if (code === 409) refresh((n) => n + 1);
       setError(
-        code === 401
-          ? "That token wasn't accepted. Copy it again from data/analyst.token and retry."
-          : code === 409
-            ? "This incident has already moved on. The queue now shows its current status."
-            : message(e),
+        code === 409
+          ? "This incident has already moved on. The queue now shows its current status."
+          : message(e),
       );
     } finally {
       setBusy(false);
@@ -279,6 +315,39 @@ function App() {
       setBusy(false);
     }
   }
+  const runs = [...new Set(allEvents.map((e) => e.run_id).filter(Boolean))];
+  const events = scope
+    ? allEvents.filter((e) => e.run_id === scope)
+    : allEvents;
+  const welcome = loaded && !allEvents.length && !audit && !incidents && !scope;
+  const unavailable = busy || status !== "Connected";
+  const walkthrough = (
+    <Guide
+      disabled={unavailable}
+      unlocked={!!token}
+      run={() => {
+        guide.current?.close();
+        void mutate("demo");
+      }}
+    />
+  );
+  const flagged = events.find(
+    (e) => e.decision === "flag" && e.event_type === "login_failure",
+  );
+  const blocked = events.find(
+    (e) => e.decision === "block" && e.amount !== null,
+  );
+  function focusEvent(item: EventRow, p: Page) {
+    navigate(p);
+    select(item.event_id);
+    requestAnimationFrame(() => {
+      const row = document.querySelector<HTMLElement>(".selected .event");
+      row?.scrollIntoView({ block: "nearest" });
+      const panel = document.querySelector<HTMLElement>(".inspector");
+      panel?.focus({ preventScroll: true });
+      panel?.scrollIntoView({ block: "nearest" });
+    });
+  }
   const open = events.filter((e) => e.status === "open").length;
   const counts = events.reduce(
     (c, e) => {
@@ -291,7 +360,14 @@ function App() {
     (e) =>
       (!incidents || e.incident_id) &&
       (!filter || filter === (incidents ? e.status : e.decision)) &&
-      [e.identity_id, e.event_id, e.event_type, e.incident_id, e.reason]
+      [
+        e.identity_id,
+        e.event_id,
+        e.event_type,
+        types[e.event_type],
+        e.incident_id,
+        e.reason,
+      ]
         .join(" ")
         .toLowerCase()
         .includes(query.toLowerCase()),
@@ -363,8 +439,15 @@ function App() {
             <h1>{titles[page]}</h1>
           </div>
           <div className="actions">
+            {!welcome && loaded && (
+              <button onClick={() => guide.current?.showModal()}>
+                <BookOpen />
+                Guide
+              </button>
+            )}
             {token && (
               <button
+                disabled={busy}
                 title="Forget the analyst token in this tab"
                 onClick={() => setToken("")}
               >
@@ -372,15 +455,17 @@ function App() {
                 Lock
               </button>
             )}
-            <button
-              className="primary"
-              disabled={busy}
-              title="Add 13 synthetic events"
-              onClick={() => mutate("demo")}
-            >
-              <Play />
-              {busy ? "Working…" : "Run demo"}
-            </button>
+            {!welcome && loaded && (
+              <button
+                className="primary"
+                disabled={unavailable}
+                title="Add 13 synthetic events"
+                onClick={() => mutate("demo")}
+              >
+                <Play />
+                {busy ? "Working…" : "Run demo"}
+              </button>
+            )}
           </div>
         </div>
         {status === "Unavailable" && (
@@ -390,414 +475,563 @@ function App() {
           </p>
         )}
         {(error || readError) && <p role="alert">{error || readError}</p>}
-        {!audit && (
-          <div className="metrics">
-            {metrics.map(([label, n, key, Icon]) => (
-              <button
-                key={key}
-                className={key}
-                onClick={() => {
-                  navigate(key === "open" ? "Incidents" : "Events");
-                  setFilter(key);
-                }}
-              >
-                <span>
-                  <Icon />
-                  {label}
-                </span>
-                <b>{n}</b>
-                <small>
-                  {key === "open"
-                    ? "Needs review"
-                    : events.length
-                      ? ((n / events.length) * 100).toFixed(1) + "% of events"
-                      : "No events yet"}
-                </small>
-              </button>
-            ))}
-          </div>
+        {!loaded && !readError && status !== "Unavailable" && (
+          <p>Loading local records…</p>
         )}
-        {audit ? (
-          <section>
-            <div className="line">
-              <h2>Audit records · {logs.length}</h2>
-              {seal && status === "Connected" && (
-                <span className="verified" title={seal.head}>
-                  <CheckCircle2 />
-                  Chain verified · {seal.count} entries
-                </span>
-              )}
-            </div>
-            <div className="filters">
-              <label>
-                Identity
-                <input
-                  placeholder="Exact identity ID"
-                  value={identity}
-                  onChange={(e) => setIdentity(e.target.value)}
-                />
-              </label>
-              <label>
-                Record type
-                <select value={kind} onChange={(e) => setKind(e.target.value)}>
-                  <option value="">All record types</option>
-                  {[
-                    "decision",
-                    "action",
-                    "probe",
-                    "incident",
-                    "rejection",
-                    "failure",
-                    "recovery",
-                  ].map((k) => (
-                    <option key={k} value={k}>
-                      {capital(k)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                From UTC
-                <input
-                  type="datetime-local"
-                  step="1"
-                  value={from}
-                  onChange={(e) => setFrom(e.target.value)}
-                />
-              </label>
-              <label>
-                To UTC
-                <input
-                  type="datetime-local"
-                  step="1"
-                  value={to}
-                  onChange={(e) => setTo(e.target.value)}
-                />
-              </label>
-              <button
-                disabled={!filtered}
-                onClick={() => navigate("Audit trail")}
-              >
-                Clear filters
-              </button>
-            </div>
-            <div className="scroll">
-              <table>
-                <thead>
-                  <tr>
-                    {["Time · UTC", "Type", "Identity", "Actor", "Record"].map(
-                      (x) => (
-                        <th key={x}>{x}</th>
-                      ),
-                    )}
-                  </tr>
-                </thead>
-                <tbody>
-                  {logs.map((l) => (
-                    <tr key={l.audit_id}>
-                      <td>{when(l.occurred_at)}</td>
-                      <td>{capital(l.entity_type)}</td>
-                      <td>
-                        <code>{l.identity_id || "—"}</code>
-                      </td>
-                      <td>{l.actor}</td>
-                      <td>
-                        <details>
-                          <summary>
-                            {l.detail
-                              .split(" · ")
-                              .slice(
-                                0,
-                                l.entity_type === "decision" ? 1 : undefined,
-                              )
-                              .join(" · ")}
-                          </summary>
-                          <code>
-                            {l.entity_id}
-                            <br />
-                            {l.event_id}
-                            <br />
-                            SHA-256 {l.entry_hash}
-                          </code>
-                        </details>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {!logs.length && (
-              <p className="empty">
-                {filtered
-                  ? "No audit records match these filters. Widen the time range or select Clear."
-                  : "No audit records yet. Every decision, action and incident change is recorded here."}
-              </p>
-            )}
-          </section>
+        {welcome ? (
+          <section>{walkthrough}</section>
         ) : (
-          <div className={current ? "grid" : ""}>
-            <section>
-              <div className="line">
-                <h2>
-                  {incidents ? "Incidents" : "Event stream"}{" "}
-                  <small>{rows.length}</small>
-                </h2>
-                <small>Times in UTC · Refreshes every 3 s</small>
-              </div>
-              <div className="filters">
-                <div className="search">
-                  <Search />
-                  <input
-                    aria-label="Search records"
-                    type="search"
-                    placeholder="Search by identity, event ID or reason"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                  />
-                </div>
-                <select
-                  aria-label={
-                    incidents ? "Filter by status" : "Filter by decision"
-                  }
-                  value={filter}
-                  onChange={(e) => setFilter(e.target.value)}
-                >
-                  <option value="">
-                    All {incidents ? "statuses" : "decisions"}
-                  </option>
-                  {(incidents
-                    ? ["open", "reviewed", "closed"]
-                    : ["allow", "flag", "block"]
-                  ).map((x) => (
-                    <option key={x} value={x}>
-                      {x in labels
-                        ? labels[x as keyof typeof labels]
-                        : capital(x)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="scroll">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Event / Identity</th>
-                      <th>Time · UTC</th>
-                      <th>Risk</th>
-                      <th>{incidents ? "Status" : "Decision"}</th>
-                      <th aria-label="Inspect" />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((e) => (
-                      <tr
-                        key={e.event_id}
-                        className={current === e ? "selected" : ""}
-                        onClick={() => {
-                          select(e.event_id);
-                          if (window.matchMedia("(max-width: 1020px)").matches)
-                            document
-                              .querySelector(".inspector")
-                              ?.scrollIntoView({ block: "start" });
-                        }}
-                      >
-                        <td>
-                          <button
-                            className="event"
-                            aria-label={"Inspect " + e.event_id}
-                          >
-                            {types[e.event_type] || e.event_type}
-                            {e.priority === "high" && <strong> · HIGH</strong>}
-                          </button>
-                          <code>{e.identity_id}</code>
-                          <code className="event-id">{e.event_id}</code>
-                        </td>
-                        <td>{when(e.timestamp)}</td>
-                        <td>
-                          <span className="score">{e.risk_score}</span>
-                        </td>
-                        <td>
-                          <span className={"pill " + e.decision}>
-                            {incidents ? e.status : labels[e.decision]}
-                          </span>
-                        </td>
-                        <td>
-                          <ChevronRight />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              {!rows.length && (
-                <div className="empty">
-                  <Activity />
-                  <h2>
-                    {narrowed
-                      ? "No matching records"
-                      : incidents
-                        ? "No incidents yet"
-                        : "No events yet"}
-                  </h2>
-                  <p>
-                    {narrowed
-                      ? "Nothing matches this search and filter."
-                      : incidents
-                        ? "Flagged events and failed containment checks open an incident here."
-                        : "Select Run demo to add 13 synthetic events, or send your own from the simulator."}
-                  </p>
-                  {narrowed && (
-                    <button
-                      onClick={() => {
-                        setFilter("");
-                        setQuery("");
+          loaded && (
+            <>
+              {!audit && runs.length > 0 && (
+                <div className="run-controls">
+                  <label>
+                    Showing
+                    <select
+                      aria-label="Simulation run"
+                      value={scope}
+                      onChange={(e) => {
+                        setScope(e.target.value);
+                        navigate(page);
                       }}
                     >
-                      Clear search and filter
-                    </button>
-                  )}
+                      <option value="">All runs</option>
+                      {runs.map((id) => (
+                        <option key={id} value={id} title={id}>
+                          {/^demo-\d{19}$/.test(id)
+                            ? "Demo · " +
+                              when(
+                                new Date(Number(id.slice(5, -6))).toISOString(),
+                              ) +
+                              " UTC · " +
+                              id.slice(-4)
+                            : id}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <small>
+                    {events.length} {events.length === 1 ? "event" : "events"}{" "}
+                    {scope ? "in this run" : "across all runs"}
+                  </small>
                 </div>
               )}
-            </section>
-            {current && (
-              <section className="inspector">
-                <div className="line">
-                  <h2>Decision details</h2>
-                  <span className={"pill " + current.decision}>
-                    {labels[current.decision]}
+              {!audit && scope && scope === latest && events.length > 0 && (
+                <div className="next">
+                  <span aria-live="polite">
+                    <CheckCircle2 />
+                    Demo complete
                   </span>
-                </div>
-                <div className="body">
-                  <div className="risk">
-                    <b>{current.risk_score}</b> / 100 · Risk score
-                  </div>
-                  <div
-                    className="meter"
-                    role="meter"
-                    aria-label="Risk score"
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={current.risk_score}
-                  >
-                    <div
-                      className={current.decision}
-                      style={{
-                        transform: `scaleX(${current.risk_score / 100})`,
-                      }}
-                    />
-                  </div>
-                  <p>{current.reason}</p>
-                  {current.triggered_rules.map((r) => (
-                    <div key={r.id} className="rule">
-                      <code>{r.id}</code>
-                      {r.name}
-                      <b>+{r.points}</b>
-                    </div>
-                  ))}
-                  {current.action && (
-                    <div className="blockinfo">
-                      <h3>
-                        {current.action.verified
-                          ? "Containment verified"
-                          : "Verification failed"}
-                      </h3>
-                      <p>
-                        Restriction{" "}
-                        {current.action.applied ? "applied" : "not applied"} ·
-                        Blocked identity{" "}
-                        {current.action.checks.target_denied
-                          ? "denied on re-test"
-                          : "not denied on re-test"}{" "}
-                        · Control identity{" "}
-                        {current.action.checks.control_served
-                          ? "still served"
-                          : "not served"}
-                      </p>
-                    </div>
+                  {flagged && (
+                    <button onClick={() => focusEvent(flagged, "Incidents")}>
+                      {flagged.status === "closed" ? "Inspect" : "Review"}{" "}
+                      flagged login <ArrowRight />
+                    </button>
                   )}
-                  {current.incident_id && (
-                    <div className="blockinfo">
-                      <h3>
-                        {current.priority === "high"
-                          ? "High priority"
-                          : "Incident"}{" "}
-                        · {current.status}
-                      </h3>
-                      <code>{current.incident_id}</code>
-                      {current.status !== "closed" && (
+                  {blocked && (
+                    <button onClick={() => focusEvent(blocked, "Events")}>
+                      Inspect blocked transfer <ArrowRight />
+                    </button>
+                  )}
+                  <button
+                    className="dismiss"
+                    aria-label="Dismiss demo tips"
+                    onClick={() => setLatest("")}
+                  >
+                    <X />
+                  </button>
+                </div>
+              )}
+              {!audit && (
+                <div className="metrics">
+                  {metrics.map(([label, n, key, Icon]) => (
+                    <button
+                      key={key}
+                      className={key}
+                      aria-pressed={filter === key}
+                      onClick={() => {
+                        navigate(key === "open" ? "Incidents" : "Events");
+                        setFilter(filter === key ? "" : key);
+                      }}
+                    >
+                      <span>
+                        <Icon />
+                        {label}
+                      </span>
+                      <b>{n}</b>
+                      <small>
+                        {key === "open"
+                          ? "Needs review"
+                          : events.length
+                            ? ((n / events.length) * 100).toFixed(1) +
+                              "% of events"
+                            : "No events yet"}
+                      </small>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {audit ? (
+                <section>
+                  <div className="line">
+                    <h2>Audit records · {logs.length}</h2>
+                    {seal && status === "Connected" && (
+                      <span className="verified" title={seal.head}>
+                        <CheckCircle2 />
+                        Chain verified · {seal.count} entries
+                      </span>
+                    )}
+                  </div>
+                  <p className="context">
+                    History across all runs. Times show when the server recorded
+                    each action. Expand a record to see its IDs and audit hash.
+                  </p>
+                  <div className="filters">
+                    <label>
+                      Identity
+                      <input
+                        placeholder="Exact identity ID"
+                        value={identity}
+                        onChange={(e) => setIdentity(e.target.value)}
+                      />
+                    </label>
+                    <label>
+                      Record type
+                      <select
+                        value={kind}
+                        onChange={(e) => setKind(e.target.value)}
+                      >
+                        <option value="">All record types</option>
+                        {[
+                          "decision",
+                          "action",
+                          "probe",
+                          "incident",
+                          "rejection",
+                          "failure",
+                          "recovery",
+                        ].map((k) => (
+                          <option key={k} value={k}>
+                            {capital(k)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      From UTC
+                      <input
+                        type="datetime-local"
+                        step="1"
+                        value={from}
+                        onChange={(e) => setFrom(e.target.value)}
+                      />
+                    </label>
+                    <label>
+                      To UTC
+                      <input
+                        type="datetime-local"
+                        step="1"
+                        value={to}
+                        onChange={(e) => setTo(e.target.value)}
+                      />
+                    </label>
+                    <button
+                      disabled={!filtered}
+                      onClick={() => navigate("Audit trail")}
+                    >
+                      Clear filters
+                    </button>
+                  </div>
+                  <div className="scroll">
+                    <table>
+                      <thead>
+                        <tr>
+                          {[
+                            "Time · UTC",
+                            "Type",
+                            "Identity",
+                            "Actor",
+                            "Record",
+                          ].map((x) => (
+                            <th key={x}>{x}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {logs.map((l) => (
+                          <tr key={l.audit_id}>
+                            <td>{when(l.occurred_at)}</td>
+                            <td>{capital(l.entity_type)}</td>
+                            <td>
+                              <code>{l.identity_id || "—"}</code>
+                            </td>
+                            <td>{l.actor}</td>
+                            <td>
+                              <details>
+                                <summary>
+                                  {l.detail
+                                    .split(" · ")
+                                    .slice(
+                                      0,
+                                      l.entity_type === "decision"
+                                        ? 1
+                                        : undefined,
+                                    )
+                                    .join(" · ")}
+                                </summary>
+                                <code>
+                                  {l.entity_id}
+                                  <br />
+                                  {l.event_id}
+                                  <br />
+                                  SHA-256 {l.entry_hash}
+                                </code>
+                              </details>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {!logs.length && (
+                    <p className="empty">
+                      {filtered
+                        ? "No audit records match these filters. Widen the time range or select Clear filters."
+                        : "No audit records yet. Every decision, action and incident change is recorded here."}
+                    </p>
+                  )}
+                </section>
+              ) : (
+                <div className={current ? "grid" : ""}>
+                  <section>
+                    <div className="line">
+                      <h2>
+                        {incidents ? "Incidents" : "Event stream"}{" "}
+                        <small>{rows.length}</small>
+                      </h2>
+                      <small>Times in UTC · Refreshes every 3 s</small>
+                    </div>
+                    <p className="context">
+                      {incidents
+                        ? "Review flagged events and failed containment checks. High priority means a containment check failed."
+                        : "Select an event to inspect its score, matched rules and outcome."}
+                    </p>
+                    <div className="filters">
+                      <div className="search">
+                        <Search />
+                        <input
+                          aria-label="Search records"
+                          type="search"
+                          placeholder="Search by identity, event ID or reason"
+                          value={query}
+                          onChange={(e) => setQuery(e.target.value)}
+                        />
+                      </div>
+                      <select
+                        aria-label={
+                          incidents ? "Filter by status" : "Filter by decision"
+                        }
+                        value={filter}
+                        onChange={(e) => setFilter(e.target.value)}
+                      >
+                        <option value="">
+                          All {incidents ? "statuses" : "decisions"}
+                        </option>
+                        {(incidents
+                          ? ["open", "reviewed", "closed"]
+                          : ["allow", "flag", "block"]
+                        ).map((x) => (
+                          <option key={x} value={x}>
+                            {x in labels
+                              ? labels[x as keyof typeof labels]
+                              : capital(x)}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="scroll">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>Event / Identity</th>
+                            <th>Time · UTC</th>
+                            <th>Risk</th>
+                            <th>{incidents ? "Status" : "Decision"}</th>
+                            <th aria-label="Inspect" />
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {rows.map((e) => (
+                            <tr
+                              key={e.event_id}
+                              className={current === e ? "selected" : ""}
+                              onClick={() => {
+                                select(e.event_id);
+                                if (
+                                  window.matchMedia("(max-width: 1020px)")
+                                    .matches
+                                )
+                                  document
+                                    .querySelector(".inspector")
+                                    ?.scrollIntoView({ block: "start" });
+                              }}
+                            >
+                              <td>
+                                <button
+                                  className="event"
+                                  aria-label={"Inspect " + e.event_id}
+                                >
+                                  {types[e.event_type] || e.event_type}
+                                  {e.priority === "high" && (
+                                    <strong> · HIGH</strong>
+                                  )}
+                                </button>
+                                <code>{e.identity_id}</code>
+                                <code className="event-id">{e.event_id}</code>
+                              </td>
+                              <td>{when(e.timestamp)}</td>
+                              <td>
+                                <span className="score">{e.risk_score}</span>
+                              </td>
+                              <td>
+                                <span className={"pill " + e.decision}>
+                                  {incidents ? e.status : labels[e.decision]}
+                                </span>
+                              </td>
+                              <td>
+                                <ChevronRight />
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    {!rows.length && (
+                      <div className="empty">
+                        <Activity />
+                        <h2>
+                          {narrowed
+                            ? "No matching records"
+                            : incidents
+                              ? "No incidents yet"
+                              : "No events yet"}
+                        </h2>
+                        <p>
+                          {narrowed
+                            ? "Nothing matches this search and filter."
+                            : incidents
+                              ? "Flagged events and failed containment checks open an incident here."
+                              : "Select Run demo to add 13 synthetic events, or send your own from the simulator."}
+                        </p>
+                        {narrowed && (
+                          <button
+                            onClick={() => {
+                              setFilter("");
+                              setQuery("");
+                            }}
+                          >
+                            Clear search and filter
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </section>
+                  {current && (
+                    <section
+                      className="inspector"
+                      aria-label="Decision details"
+                      tabIndex={-1}
+                    >
+                      <div className="line">
+                        <h2>Decision details</h2>
+                        <span className={"pill " + current.decision}>
+                          {labels[current.decision]}
+                        </span>
+                      </div>
+                      <div className="body">
+                        <h3>
+                          {types[current.event_type] || current.event_type}{" "}
+                          {current.amount !== null &&
+                            " · ZMW " +
+                              current.amount.toLocaleString("en-GB", {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                              })}
+                        </h3>
+                        <code>{current.identity_id}</code>
+                        <div className="risk">
+                          <b>{current.risk_score}</b> / 100 · Risk score
+                        </div>
+                        <div
+                          className="meter"
+                          role="meter"
+                          aria-label="Risk score"
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-valuenow={current.risk_score}
+                        >
+                          <div
+                            className={current.decision}
+                            style={{
+                              transform: `scaleX(${current.risk_score / 100})`,
+                            }}
+                          />
+                        </div>
+                        <p>{current.reason}</p>
+                        {current.triggered_rules.map((r) => (
+                          <div key={r.id} className="rule">
+                            <code>{r.id}</code>
+                            {r.name}
+                            <b>+{r.points}</b>
+                          </div>
+                        ))}
+                        {current.action && (
+                          <div className="blockinfo">
+                            <h3>
+                              {current.action.verified
+                                ? "Containment verified"
+                                : "Verification failed"}
+                            </h3>
+                            <p>
+                              Restriction{" "}
+                              {current.action.applied
+                                ? "applied"
+                                : "not applied"}{" "}
+                              · Blocked identity{" "}
+                              {current.action.checks.target_denied
+                                ? "denied on re-test"
+                                : "not denied on re-test"}{" "}
+                              · Control identity{" "}
+                              {current.action.checks.control_served
+                                ? "still served"
+                                : "not served"}
+                            </p>
+                          </div>
+                        )}
+                        {current.incident_id && (
+                          <div className="blockinfo">
+                            <h3>
+                              {current.priority === "high"
+                                ? "High priority"
+                                : "Incident"}{" "}
+                              · {current.status}
+                            </h3>
+                            <code>{current.incident_id}</code>
+                            <p>
+                              {current.status === "closed"
+                                ? "Review complete. The audit trail keeps a record of this incident."
+                                : current.status === "reviewed"
+                                  ? "Close the incident when your investigation is complete. Closing it does not change identity restrictions."
+                                  : current.priority === "high"
+                                    ? "Check both verification results before marking this incident reviewed."
+                                    : "This request was permitted. Check the matched rules before marking it reviewed."}
+                            </p>
+                            {current.status !== "closed" && (
+                              <button
+                                disabled={busy}
+                                className="primary"
+                                onClick={() =>
+                                  mutate(
+                                    current.incident_id +
+                                      "/" +
+                                      (current.status === "open"
+                                        ? "reviewed"
+                                        : "closed"),
+                                  )
+                                }
+                              >
+                                {current.status === "open"
+                                  ? "Mark reviewed"
+                                  : "Close incident"}
+                                <ArrowRight />
+                              </button>
+                            )}
+                          </div>
+                        )}
+                        <details className="identifiers">
+                          <summary>Record IDs and policy</summary>
+                          <dl>
+                            {[
+                              ["Event ID", current.event_id],
+                              ["Run ID", current.run_id || "Unassigned"],
+                              ["Identity", current.identity_id],
+                              ["Decision ID", current.decision_id],
+                              ["Event time (UTC)", current.timestamp],
+                              ["Policy hash", current.policy],
+                            ].map(([k, v]) => (
+                              <div key={k}>
+                                <dt>{k}</dt>
+                                <dd>
+                                  <code>{v}</code>
+                                </dd>
+                              </div>
+                            ))}
+                            {current.amount !== null && (
+                              <div>
+                                <dt>Amount</dt>
+                                <dd>ZMW {current.amount.toFixed(2)}</dd>
+                              </div>
+                            )}
+                          </dl>
+                        </details>
                         <button
-                          disabled={busy}
-                          className="primary"
                           onClick={() =>
-                            mutate(
-                              current.incident_id +
-                                "/" +
-                                (current.status === "open"
-                                  ? "reviewed"
-                                  : "closed"),
-                            )
+                            navigate("Audit trail", current.identity_id)
                           }
                         >
-                          {current.status === "open"
-                            ? "Mark reviewed"
-                            : "Close incident"}
+                          View identity history
                           <ArrowRight />
                         </button>
-                      )}
-                    </div>
-                  )}
-                  <dl>
-                    {[
-                      ["Event ID", current.event_id],
-                      ["Identity", current.identity_id],
-                      ["Decision ID", current.decision_id],
-                      ["Event time (UTC)", current.timestamp],
-                      ["Policy hash", current.policy],
-                    ].map(([k, v]) => (
-                      <div key={k}>
-                        <dt>{k}</dt>
-                        <dd>
-                          <code>{v}</code>
-                        </dd>
+                        {current.run_id && (
+                          <button
+                            disabled={busy}
+                            onClick={() => exportRun(current.run_id)}
+                          >
+                            <Download />
+                            Export run metrics
+                          </button>
+                        )}
                       </div>
-                    ))}
-                    {current.amount !== null && (
-                      <div>
-                        <dt>Amount</dt>
-                        <dd>ZMW {current.amount.toFixed(2)}</dd>
-                      </div>
-                    )}
-                  </dl>
-                  <button
-                    onClick={() => navigate("Audit trail", current.identity_id)}
-                  >
-                    View identity history
-                    <ArrowRight />
-                  </button>
-                  {current.run_id && (
-                    <button
-                      disabled={busy}
-                      onClick={() => exportRun(current.run_id)}
-                    >
-                      <Download />
-                      Export run metrics
-                    </button>
+                    </section>
                   )}
                 </div>
-              </section>
-            )}
-          </div>
+              )}
+            </>
+          )
         )}
       </main>
-      <dialog ref={dialog} aria-label="Analyst access">
+      <dialog className="tour" ref={guide} aria-label="Getting started">
+        <button
+          className="exit"
+          aria-label="Close guide"
+          onClick={() => guide.current?.close()}
+        >
+          <X />
+        </button>
+        {walkthrough}
+      </dialog>
+      <dialog
+        ref={dialog}
+        aria-label="Analyst access"
+        onClose={() => {
+          dialog.current?.querySelector("form")?.reset();
+          setAuthError("");
+        }}
+        onCancel={(e) => {
+          if (busy) e.preventDefault();
+        }}
+      >
         <form
           onSubmit={(e) => {
             e.preventDefault();
             const key = String(
               new FormData(e.currentTarget).get("token"),
             ).trim();
+            if (!key) {
+              setAuthError("Paste your analyst token to continue.");
+              return;
+            }
             e.currentTarget.reset();
-            dialog.current?.close();
             void mutate(pending, key);
           }}
         >
@@ -805,6 +1039,7 @@ function App() {
             <h2>Analyst access</h2>
             <button
               aria-label="Cancel"
+              disabled={busy}
               type="button"
               onClick={() => {
                 dialog.current?.querySelector("form")?.reset();
@@ -815,25 +1050,36 @@ function App() {
             </button>
           </div>
           <p>
-            Enter the analyst token to {task}. It is in{" "}
-            <code>data/analyst.token</code> next to the server, unless you set{" "}
-            <code>WHITE_CELL_TOKEN</code>. You stay unlocked until you select
-            Lock or reload this page.
+            Enter your local token to {task}.{" "}
+            {pending === "demo" &&
+              "This adds 13 synthetic events and keeps existing records."}
           </p>
           <label>
             Analyst token
             <input
               type="password"
               name="token"
+              disabled={busy}
+              aria-invalid={!!authError}
+              aria-describedby={authError ? "token-error" : undefined}
               required
               autoFocus
               autoComplete="off"
             />
           </label>
-          <button className="primary">
-            Unlock
+          {authError && (
+            <p id="token-error" role="alert">
+              {authError}
+            </p>
+          )}
+          <TokenHelp />
+          <button disabled={busy} className="primary">
+            {busy ? "Working…" : "Unlock"}
             <ArrowRight />
           </button>
+          <small className="privacy">
+            Access lasts until you select Lock or reload this tab.
+          </small>
         </form>
       </dialog>
     </>

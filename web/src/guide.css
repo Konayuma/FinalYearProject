@@ -1,0 +1,421 @@
+.guide {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  overflow: hidden;
+  border-radius: 14px;
+}
+.intro,
+.example {
+  padding: clamp(28px, 4vw, 66px);
+  align-content: center;
+}
+.intro h2 {
+  font-size: clamp(30px, 3.1vw, 46px);
+  letter-spacing: -0.045em;
+  line-height: 1.13;
+  margin: 16px 0;
+}
+.intro p,
+.example p {
+  font-size: 15px;
+  max-width: 50ch;
+}
+.intro button {
+  margin-top: 26px;
+  padding: 13px 24px;
+}
+.intro small,
+.guide summary,
+.next span,
+.run-controls label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.intro small {
+  margin-top: 12px;
+}
+.example {
+  background-color: #103f40;
+  background-image: radial-gradient(#bafbea21 0.85px, transparent 1px);
+  background-size: 16px 16px;
+  color: #fff;
+}
+.example-title,
+.steps span {
+  font:
+    12px "IBM Plex Mono",
+    monospace;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #79f3cb;
+}
+.example [role="group"] {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: #092d30;
+  border-radius: 10px;
+  margin: 18px 0 24px;
+}
+.example button {
+  flex: 1;
+  background: none;
+  border: 0;
+  color: #c7e2de;
+  padding: 10px 6px;
+  font-size: 13px;
+}
+.example button:hover {
+  background: #204e4c;
+}
+.example button[aria-pressed="true"] {
+  background: white;
+  color: #123a3a;
+}
+.diagram {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.diagram h3 {
+  font-size: 17px;
+}
+.factor {
+  font-size: 13px;
+  color: #c8dfdd;
+  margin: 5px 0;
+}
+.diagram > svg {
+  color: #8cc1bb;
+}
+.dial {
+  position: relative;
+  width: 124px;
+  aspect-ratio: 1;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  flex-shrink: 0;
+}
+.dial svg:not(.brand svg) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  fill: none;
+  stroke: #37605f;
+  stroke-width: 6px;
+}
+.dial circle:nth-child(2) {
+  stroke: #5ee6b4;
+  transition: stroke-dasharray 0.3s var(--ease);
+}
+.dial circle.flag {
+  stroke: #ffcf81;
+}
+.dial circle.block {
+  stroke: #ff929f;
+}
+.dial b {
+  font-size: 34px;
+  line-height: 1.2;
+}
+.dial span {
+  font-size: 12px;
+  color: #c7e2de;
+}
+.example p {
+  border-top: 1px solid #54817d;
+  padding-top: 18px;
+  color: #e4f3f0;
+  min-height: 6.4em;
+  margin-bottom: 0;
+}
+.steps,
+.guide details {
+  grid-column: 1/-1;
+  border-top: 1px solid var(--line);
+}
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 30px 4%;
+  gap: 5%;
+}
+.steps span {
+  color: var(--teal);
+}
+.steps h3 {
+  margin: 7px 0;
+  font-size: 16px;
+}
+.steps p {
+  margin: 0;
+}
+.guide details {
+  padding: 18px 4%;
+}
+.guide summary,
+.token-help summary,
+.identifiers summary {
+  font-weight: 750;
+  color: var(--teal);
+}
+.guide summary:after {
+  content: "+";
+  margin-left: auto;
+  font-size: 18px;
+}
+.guide details[open] summary:after {
+  content: "−";
+}
+.guide code,
+.token-help > code {
+  display: block;
+  background: #eff5f4;
+  padding: 12px;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+.tour {
+  width: min(1080px, 95vw);
+  padding: 0;
+  max-height: 92dvh;
+}
+.tour .exit {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  padding: 8px;
+  z-index: 1;
+}
+.token-help,
+.privacy,
+.identifiers {
+  display: block;
+  margin-top: 14px;
+}
+.token-help button {
+  font-size: 13px;
+  margin-top: 8px;
+}
+.privacy {
+  text-align: center;
+}
+.run-controls,
+.next {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+.run-controls label {
+  font-size: 13px;
+}
+.run-controls select {
+  max-width: min(63vw, 330px);
+  font:
+    12px "IBM Plex Mono",
+    monospace;
+  padding: 10px;
+}
+.next {
+  padding: 10px 16px;
+  background: #dbf3eb;
+  color: #085448;
+  border-radius: 10px;
+}
+.next span {
+  font-weight: 800;
+  margin-right: auto;
+}
+.next button {
+  font-size: 13px;
+  color: inherit;
+  border: none;
+  background: none;
+  padding: 8px;
+}
+.next button:hover {
+  background: #fff;
+}
+.context {
+  margin: 0 22px 15px;
+  font-size: 13px;
+}
+.metrics button[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.inspector {
+  scroll-margin-top: 14px;
+}
+.inspector .risk {
+  margin-top: 8px;
+}
+.actions {
+  flex-wrap: wrap;
+}
+@media (max-width: 1050px) {
+  .intro,
+  .example {
+    padding: 28px;
+  }
+  .tour .example {
+    padding-top: 48px;
+  }
+}
+@media (max-width: 830px) {
+  .guide {
+    grid-template-columns: 1fr;
+  }
+  .steps {
+    grid-template-columns: 1fr;
+    gap: 20px;
+    padding: 24px;
+  }
+  .intro,
+  .example,
+  .tour .example {
+    padding: 24px;
+  }
+  .tour .intro {
+    padding-top: 52px;
+  }
+  .intro button {
+    width: 100%;
+  }
+  .intro small {
+    justify-content: center;
+  }
+  .guide details {
+    padding: 16px 24px;
+  }
+  .example button {
+    font-size: 12px;
+    padding: 10px 2px;
+  }
+  .example p {
+    min-height: 0;
+  }
+  .next {
+    position: relative;
+    gap: 4px;
+    align-items: start;
+    flex-direction: column;
+  }
+  .dismiss {
+    position: absolute;
+    right: 6px;
+    top: 4px;
+  }
+  .next button {
+    padding: 8px 0;
+  }
+  .context {
+    margin: 0 14px 12px;
+  }
+  .run-controls {
+    gap: 5px;
+  }
+}
+@media (max-width: 460px) {
+  .dial {
+    width: 98px;
+  }
+  .example button svg,
+  .diagram > svg,
+  .actions button svg {
+    display: none;
+  }
+  .example,
+  .intro {
+    padding: 20px;
+  }
+  .actions button {
+    padding: 10px 12px;
+  }
+  .diagram h3 {
+    font-size: 15px;
+  }
+  .factor {
+    font-size: 12px;
+  }
+  .intro h2 {
+    font-size: 28px;
+  }
+  .guide .eyebrow {
+    letter-spacing: 1px;
+  }
+  .example [role="group"] {
+    margin: 12px 0 18px;
+  }
+  .grid table,
+  .grid tbody,
+  .grid tr,
+  .grid td {
+    display: block;
+    min-width: 0;
+  }
+  .grid thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .grid tr {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 6px 12px;
+    border-top: 1px solid var(--line);
+    padding: 14px;
+  }
+  .grid td,
+  .grid td:first-child {
+    border: 0;
+    padding: 0;
+    min-width: 0;
+  }
+  .grid td:first-child {
+    grid-column: 1/-1;
+  }
+  .grid td:nth-child(2) {
+    font-size: 12px;
+    align-self: center;
+  }
+  .grid td:last-child {
+    display: none;
+  }
+  .grid .score:before {
+    content: "Risk ";
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .grid .score {
+    font-size: 13px;
+  }
+  .grid td code {
+    max-width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dial circle:nth-child(2) {
+    transition: none;
+  }
+}
+
+/* A closed dialog must leave the accessibility tree immediately, even between two dialogs. */
+dialog:not([open]) {
+  display: none;
+  transition: none;
+}
+.thresholds {
+  color: #a9e3d4;
+  font:
+    12px/1.6 "IBM Plex Mono",
+    monospace;
+}
