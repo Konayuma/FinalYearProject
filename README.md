@@ -6,14 +6,16 @@ A local mobile-money defence simulator for synthetic data only. The Go gateway o
 
 ## Start the demo
 
-From the project root or extracted Linux x86-64 bundle, run the following command. Keep the server in this directory so it can find its policy and dashboard.
+Bundles are built for Linux x86-64, Windows x86-64 and macOS (Intel and Apple Silicon). From the project root or an extracted bundle, run the following command. Keep the server in this directory so it can find its policy and dashboard.
 
 ```sh
 ./bin/controlplane
 ```
 
+On Windows, extract the zip, open PowerShell in the `white-cell` folder and run `.\bin\controlplane.exe`. Use the same `.\bin\name.exe` form wherever this page shows `./bin/name`. Windows may ask whether to allow network access. The server only listens on 127.0.0.1, so you can decline. On macOS, a downloaded bundle is quarantined because it is unsigned. Clear that once with `xattr -dr com.apple.quarantine .` from the extracted folder.
+
 1. Open http://127.0.0.1:8080. On a fresh dashboard, try **Allowed**, **Flagged** and **Blocked** to explore the default policy without creating records. With existing data, open **Guide** for the same walkthrough.
-2. Select **Run demo**. Enter your local analyst token and select **Unlock** to add 13 synthetic events. **Where do I find my token?** explains how to use the private file at `data/analyst.token` or your configured `WHITE_CELL_TOKEN` (at least 16 characters). On Wayland, run `wl-copy --paste-once < data/analyst.token` in another terminal from the project folder and paste directly into the dialog. Never share the token. **Lock** or reload to forget it.
+2. Select **Run demo**. Enter your local analyst token and select **Unlock** to add 13 synthetic events. **Where do I find my token?** explains how to use the private file at `data/analyst.token` or your configured `WHITE_CELL_TOKEN` (at least 16 characters). To copy it without displaying it, run one of these in another terminal from the project folder and paste directly into the dialog: `wl-copy --paste-once < data/analyst.token` on Linux with Wayland, `pbcopy < data/analyst.token` on macOS, or `Get-Content data\analyst.token | Set-Clipboard` in PowerShell on Windows. Never share the token. On Linux and macOS the file is readable only by your account. On Windows it inherits the permissions of the folder it is in, so keep the bundle inside your user profile, not a shared folder. **Lock** or reload to forget it.
 3. The dashboard selects the new run. Expect 9 allowed, 2 flagged, 2 blocked and 2 open incidents under the default policy. **Review flagged login** opens the 50-point incident. Inspect R1 and R2, select **Mark reviewed**, then **Close incident**. **Inspect blocked transfer** opens the 70-point transfer with R4–R6 and both verification results.
 4. Use **View identity history** to see the audit trail across all runs. Filter by record type and UTC range. Return to **Events** to export the selected event’s run metrics. The **Showing** menu switches runs. Reloading restores **All runs**. To start an independent session, stop the server with Ctrl+C and use a new `-db data/session2.sqlite` filename or `-db :memory:` for a disposable session.
 5. To demonstrate escalation separately, run `./bin/controlplane -port 8081 -db :memory: -probe-fault control`. Visit http://127.0.0.1:8081 and run the demo. Two high-priority incidents join the two normal flags. The alternative fault is `target`. Faults require in-memory storage.
@@ -31,7 +33,7 @@ With the gateway running, use a fresh run ID for each dataset in the same databa
 
 Keep the original report separately. The check compares the complete current audit chain to the saved head and count. Later legitimate writes also change that head. Compare immediately or retain the corresponding database snapshot. Rates are fractions. A null rate means its denominator was zero.
 
-For two independent replays with default settings, run `./scripts/benchmark.sh data/benchmarks` from the root. This uses Bash and Python 3, starts temporary isolated databases, checks both exports and replaces report1.json and report2.json in the output directory. The simulator itself needs neither Python nor an external network.
+For two independent replays with default settings, run `./scripts/benchmark.sh data/benchmarks` from the root. This uses Bash and Python 3, so on Windows run it from WSL or Git Bash. It starts temporary isolated databases, checks both exports and replaces report1.json and report2.json in the output directory. The simulator itself needs neither Python nor an external network.
 
 ## API and fixtures
 
@@ -62,12 +64,12 @@ Errors normally return an error string in JSON. Invalid credentials return 401, 
 
 ## Build from source
 
-Use Go 1.22+, a C compiler for SQLite, Node 22.12+ or 24, npm and Make. Make prefers `.tools/go/bin/go` if present. First-time dependency installation needs a network or populated caches. The built demo requires no network downloads.
+Use Go 1.26+, Node 22.12+ or 24, npm and Make. SQLite is compiled in as pure Go, so no C compiler is needed. The Makefile and scripts assume a Unix shell. On Windows, build from WSL or Git Bash, or use a prebuilt bundle. Make prefers `.tools/go/bin/go` if present. First-time dependency installation needs a network or populated caches. The built demo requires no network downloads.
 
 - `make setup` installs locked frontend dependencies and downloads Go modules. `make run` builds both executables and the dashboard and starts the server.
 - `make api` and `make web` in separate terminals start development mode at http://127.0.0.1:5187 with API proxying to port 8080.
 - Edit `config/policy.json` and restart the gateway to change weights, time windows, baseline or thresholds. Required baseline fields must be present. Zero weights disable individual contributions except R7, which must always reach the block threshold. The benchmark checks the shipped policy.
 - `make test` runs Go tests, vet and the TypeScript/Vite build. For `make smoke`, first install Chromium if missing with `(cd web && npx playwright install chromium)`. Browser tests use disposable databases.
-- `make benchmark` rebuilds and refreshes the two evidence reports. `make package` creates the Linux x86-64 archive and checksum under release/ on the matching build host.
+- `make benchmark` rebuilds and refreshes the two evidence reports. `make package` cross-builds the Linux, Windows and macOS bundles and their checksums under release/ from any one host. It needs `zip`. Set `TARGETS="linux/arm64"` or similar to build other platforms.
 
 The source tree separates cmd/controlplane, cmd/simulator, internal/{gateway,engine,model,mock,scenario}, web, fixtures and config. The extracted bundle carries executables, assets, settings, demo fixtures, licenses and documentation. Development commands require the source tree.

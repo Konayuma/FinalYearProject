@@ -162,7 +162,15 @@ export function Guide({
 export function TokenHelp() {
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
-  const command = "wl-copy --paste-once < data/analyst.token";
+  const ua = typeof navigator === "undefined" ? "" : navigator.userAgent;
+  const [system, command] = /Windows/.test(ua)
+    ? [
+        "Windows, in PowerShell",
+        "Get-Content data\\analyst.token | Set-Clipboard",
+      ]
+    : /Mac/.test(ua)
+      ? ["macOS", "pbcopy < data/analyst.token"]
+      : ["Linux with Wayland", "wl-copy --paste-once < data/analyst.token"];
   async function copy() {
     try {
       await navigator.clipboard.writeText(command);
@@ -187,8 +195,8 @@ export function TokenHelp() {
         <code>WHITE_CELL_TOKEN</code>, use that value instead.
       </p>
       <p>
-        On Linux with Wayland, run this command from the project folder, then
-        paste into the field above.
+        On {system}, run this command from the project folder, then paste into
+        the field above.
       </p>
       <code>{command}</code>
       <button type="button" onClick={copy}>

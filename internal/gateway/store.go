@@ -8,8 +8,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	_ "github.com/mattn/go-sqlite3"
 	"log"
+	_ "modernc.org/sqlite"
 	"os"
 	"strings"
 	"sync"
@@ -51,7 +51,7 @@ func WithMock(path, policyPath, token string, s *mock.Service) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	db, err := sql.Open("sqlite3", path+"?_foreign_keys=on&_busy_timeout=3000&_journal_mode=WAL&_synchronous=FULL&_recursive_triggers=on")
+	db, err := sql.Open("sqlite", path+"?_pragma=foreign_keys(1)&_pragma=busy_timeout(3000)&_pragma=journal_mode(WAL)&_pragma=synchronous(FULL)&_pragma=recursive_triggers(1)")
 	if err != nil {
 		return nil, err
 	}
